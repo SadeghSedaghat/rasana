@@ -1,0 +1,11 @@
+{
+  "from": "Rasana <no-reply@rasana.local>",
+  "to": "newbie@example.test",
+  "subject": "دعوتنامه عضویت در Alpha Co — رسانا",
+  "text": "شما به سازمان Alpha Co با نقش VIEWER دعوت شدهاید.\nبرای پذیرش دعوت این لینک را باز کنید:\nhttp://localhost:3000/accept-invitation?token=Z3dyP3CM9AMorl2-0jiml6cMY8cMydbcsCiuzCdlZkA\n\nاین دعوتنامه 7 روز اعتبار دارد.",
+  "meta": {
+    "link": "http://localhost:3000/accept-invitation?token=Z3dyP3CM9AMorl2-0jiml6cMY8cMydbcsCiuzCdlZkA",
+    "token": "Z3dyP3CM9AMorl2-0jiml6cMY8cMydbcsCiuzCdlZkA"
+  },
+  "sentAt": "2026-12-22T08:16:06.597Z"
+}

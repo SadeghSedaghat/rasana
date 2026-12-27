@@ -1,0 +1,810 @@
+// Rasana — PostgreSQL schema (Prisma ORM)
+// Design notes: see docs/DATABASE.md
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
+enum RoleName {
+  OWNER
+  ADMIN
+  MANAGER
+  OPERATOR
+  VIEWER
+}
+
+enum MemberStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum ProductStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  PROCESSING
+  SHIPPED
+  DELIVERED
+  CANCELLED
+  REFUNDED
+}
+
+enum PaymentStatus {
+  UNPAID
+  PAID
+  FAILED
+  REFUNDED
+}
+
+enum PaymentMethod {
+  CASH_ON_DELIVERY
+  ONLINE
+  CARD_TO_CARD
+  BANK_TRANSFER
+  OTHER
+}
+
+enum OrderSource {
+  MANUAL
+  BASALAM
+  WOOCOMMERCE
+  SHOPIFY
+}
+
+enum InventoryTransactionType {
+  INITIAL
+  ADJUSTMENT
+  SALE
+  RETURN
+  RESTOCK
+  ORDER_CANCELLED
+  SYNC
+}
+
+enum IntegrationProvider {
+  BASALAM
+}
+
+enum IntegrationAuthMode {
+  OAUTH
+  PERSONAL_TOKEN
+}
+
+enum IntegrationStatus {
+  PENDING_AUTH
+  CONNECTED
+  ERROR
+  DISCONNECTED
+}
+
+enum SyncJobType {
+  PRODUCTS
+  ORDERS
+  FULL
+}
+
+enum SyncJobStatus {
+  QUEUED
+  RUNNING
+  COMPLETED
+  PARTIALLY_COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum SyncTrigger {
+  MANUAL
+  SCHEDULED
+  WEBHOOK
+  SYSTEM
+}
+
+enum SyncLogLevel {
+  INFO
+  WARN
+  ERROR
+}
+
+enum NotificationType {
+  ORDER_CREATED
+  ORDER_STATUS_CHANGED
+  SYNC_COMPLETED
+  SYNC_FAILED
+  INTEGRATION_ERROR
+  INTEGRATION_CONNECTED
+  LOW_STOCK
+  TEAM
+  SYSTEM
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  REVOKED
+  EXPIRED
+}
+
+enum TokenPurpose {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+}
+
+// ---------------------------------------------------------------------------
+// Identity & access
+// ---------------------------------------------------------------------------
+
+model User {
+  id                 String    @id @default(uuid()) @db.Uuid
+  email              String    @unique
+  passwordHash       String
+  name               String
+  avatarUrl          String?
+  locale             String    @default("fa")
+  emailVerifiedAt    DateTime?
+  isActive           Boolean   @default(true)
+  failedLoginCount   Int       @default(0)
+  lockedUntil        DateTime?
+  lastLoginAt        DateTime?
+  passwordChangedAt  DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  memberships       OrganizationMember[]
+  refreshTokens     RefreshToken[]
+  emailTokens       EmailVerificationToken[]
+  passwordTokens    PasswordResetToken[]
+  notifications     Notification[]
+  auditLogs         AuditLog[]
+  sentInvitations   OrganizationInvitation[] @relation("InvitationInviter")
+  oauthStates       OAuthState[]
+
+  @@index([email])
+}
+
+model Organization {
+  id          String    @id @default(uuid()) @db.Uuid
+  name        String
+  slug        String    @unique
+  description String?
+  currency    String    @default("IRT")
+  timezone    String    @default("Asia/Tehran")
+  locale      String    @default("fa")
+  settings    Json      @default("{}")
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+
+  members       OrganizationMember[]
+  invitations   OrganizationInvitation[]
+  categories    Category[]
+  products      Product[]
+  productVariants ProductVariant[]
+  productImages ProductImage[]
+  inventoryTransactions InventoryTransaction[]
+  customers     Customer[]
+  orders        Order[]
+  orderItems    OrderItem[]
+  orderStatusHistory OrderStatusHistory[]
+  payments      Payment[]
+  integrations  Integration[]
+  integrationCredentials IntegrationCredential[]
+  syncJobs      SyncJob[]
+  syncLogs      SyncLog[]
+  auditLogs     AuditLog[]
+  notifications Notification[]
+  oauthStates   OAuthState[]
+
+  @@index([deletedAt])
+}
+
+model Role {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        RoleName @unique
+  description String
+  isSystem    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  permissions RolePermission[]
+  members     OrganizationMember[]
+  invitations OrganizationInvitation[]
+}
+
+model Permission {
+  id          String   @id @default(uuid()) @db.Uuid
+  key         String   @unique
+  group       String
+  description String
+  createdAt   DateTime @default(now())
+
+  roles RolePermission[]
+}
+
+model RolePermission {
+  roleId       String @db.Uuid
+  permissionId String @db.Uuid
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@index([permissionId])
+}
+
+model OrganizationMember {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  userId         String       @db.Uuid
+  roleId         String       @db.Uuid
+  status         MemberStatus @default(ACTIVE)
+  invitedById    String?      @db.Uuid
+  joinedAt       DateTime     @default(now())
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  deletedAt      DateTime?
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role         Role         @relation(fields: [roleId], references: [id], onDelete: Restrict)
+
+  @@unique([organizationId, userId])
+  @@index([userId, deletedAt])
+  @@index([organizationId, deletedAt])
+  @@index([roleId])
+}
+
+model OrganizationInvitation {
+  id             String           @id @default(uuid()) @db.Uuid
+  organizationId String           @db.Uuid
+  email          String
+  roleId         String           @db.Uuid
+  tokenHash      String           @unique
+  status         InvitationStatus @default(PENDING)
+  invitedById    String           @db.Uuid
+  expiresAt      DateTime
+  acceptedAt     DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  role         Role         @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  invitedBy    User         @relation("InvitationInviter", fields: [invitedById], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, status])
+  @@index([email, status])
+}
+
+/// Refresh tokens are rotated on every use. `familyId` groups a rotation chain
+/// (i.e. one login session / device). Re-use of a rotated token revokes the family.
+model RefreshToken {
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String    @db.Uuid
+  familyId     String    @db.Uuid
+  tokenHash    String    @unique
+  userAgent    String?
+  ipHash       String?
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  revokedReason String?
+  replacedById String?   @db.Uuid
+  lastUsedAt   DateTime?
+  createdAt    DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@index([familyId])
+  @@index([expiresAt])
+}
+
+model EmailVerificationToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// ---------------------------------------------------------------------------
+// Catalog & inventory
+// ---------------------------------------------------------------------------
+
+model Category {
+  id             String    @id @default(uuid()) @db.Uuid
+  organizationId String    @db.Uuid
+  name           String
+  slug           String
+  description    String?
+  parentId       String?   @db.Uuid
+  sortOrder      Int       @default(0)
+  /// Marketplace category linkage: external id of the matching category at the provider
+  externalId       String?
+  externalProvider IntegrationProvider?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  deletedAt      DateTime?
+
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  parent       Category?     @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children     Category[]    @relation("CategoryTree")
+  products     Product[]
+
+  @@unique([organizationId, slug])
+  @@unique([organizationId, externalProvider, externalId])
+  @@index([organizationId, deletedAt])
+  @@index([parentId])
+}
+
+model Product {
+  id                 String        @id @default(uuid()) @db.Uuid
+  organizationId     String        @db.Uuid
+  categoryId         String?       @db.Uuid
+  name               String
+  sku                String
+  barcode            String?
+  shortDescription   String?
+  description        String?
+  price              BigInt
+  compareAtPrice     BigInt?
+  costPrice          BigInt?
+  stock              Int           @default(0)
+  lowStockThreshold  Int           @default(5)
+  status             ProductStatus @default(DRAFT)
+  weight             Int?
+  metadata           Json          @default("{}")
+
+  // External marketplace linkage (provider-agnostic columns; provider-specific details live in metadata)
+  externalId         String?
+  externalVendorId   String?
+  externalStatus     String?
+  lastSyncedAt       DateTime?
+
+  createdById        String?       @db.Uuid
+  updatedById        String?       @db.Uuid
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+  deletedAt          DateTime?
+
+  organization Organization             @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  category     Category?                @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  images       ProductImage[]
+  variants     ProductVariant[]
+  inventoryTransactions InventoryTransaction[]
+  orderItems   OrderItem[]
+
+  @@unique([organizationId, sku])
+  @@unique([organizationId, externalId])
+  @@index([organizationId, deletedAt])
+  @@index([organizationId, status])
+  @@index([organizationId, categoryId])
+  @@index([organizationId, name])
+  @@index([organizationId, createdAt])
+}
+
+model ProductImage {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @db.Uuid
+  productId      String   @db.Uuid
+  url            String
+  alt            String?
+  sortOrder      Int      @default(0)
+  isPrimary      Boolean  @default(false)
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  product      Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId, sortOrder])
+  @@index([organizationId])
+}
+
+model ProductVariant {
+  id             String    @id @default(uuid()) @db.Uuid
+  organizationId String    @db.Uuid
+  productId      String    @db.Uuid
+  name           String
+  sku            String
+  price          BigInt?
+  stock          Int       @default(0)
+  /// Array of { property: string, value: string } — mirrors marketplace variation properties
+  attributes     Json      @default("[]")
+  externalId     String?
+  isActive       Boolean   @default(true)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  deletedAt      DateTime?
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  product      Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
+  inventoryTransactions InventoryTransaction[]
+  orderItems   OrderItem[]
+
+  @@unique([organizationId, sku])
+  @@index([productId, deletedAt])
+  @@index([organizationId])
+}
+
+model InventoryTransaction {
+  id             String                  @id @default(uuid()) @db.Uuid
+  organizationId String                  @db.Uuid
+  productId      String                  @db.Uuid
+  variantId      String?                 @db.Uuid
+  type           InventoryTransactionType
+  /// Signed delta applied to stock (negative = outflow)
+  quantity       Int
+  balanceAfter   Int
+  reason         String?
+  referenceType  String?
+  referenceId    String?
+  createdById    String?                 @db.Uuid
+  createdAt      DateTime                @default(now())
+
+  organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  product      Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variant      ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, productId, createdAt])
+  @@index([organizationId, createdAt])
+  @@index([variantId])
+}
+
+// ---------------------------------------------------------------------------
+// Customers, orders, payments
+// ---------------------------------------------------------------------------
+
+model Customer {
+  id             String    @id @default(uuid()) @db.Uuid
+  organizationId String    @db.Uuid
+  name           String
+  phone          String?
+  email          String?
+  address        String?
+  city           String?
+  province       String?
+  postalCode     String?
+  notes          String?
+  /// External marketplace identity (e.g. Basalam user id/hash). Provider-agnostic column.
+  externalId     String?
+  externalSource String?
+  totalSpent     BigInt    @default(0)
+  orderCount     Int       @default(0)
+  lastOrderAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  deletedAt      DateTime?
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  orders       Order[]
+
+  @@unique([organizationId, externalId])
+  @@unique([organizationId, phone])
+  @@index([organizationId, deletedAt])
+  @@index([organizationId, name])
+  @@index([organizationId, createdAt])
+}
+
+model Order {
+  id             String        @id @default(uuid()) @db.Uuid
+  organizationId String        @db.Uuid
+  orderNumber    String
+  customerId     String?       @db.Uuid
+  status         OrderStatus   @default(PENDING)
+  paymentStatus  PaymentStatus @default(UNPAID)
+  source         OrderSource   @default(MANUAL)
+  externalId     String?
+  externalStatus String?
+  subtotal       BigInt
+  discountTotal  BigInt        @default(0)
+  shippingTotal  BigInt        @default(0)
+  taxTotal       BigInt        @default(0)
+  total          BigInt
+  amountPaid     BigInt        @default(0)
+  currency       String        @default("IRT")
+  shippingMethod String?
+  shippingCity   String?
+  shippingAddress Json?
+  trackingCode   String?
+  notes          String?
+  placedAt       DateTime      @default(now())
+  confirmedAt    DateTime?
+  shippedAt      DateTime?
+  deliveredAt    DateTime?
+  cancelledAt    DateTime?
+  cancelReason   String?
+  metadata       Json          @default("{}")
+  createdById    String?       @db.Uuid
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  organization Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  customer     Customer?             @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  items        OrderItem[]
+  payments     Payment[]
+  statusHistory OrderStatusHistory[]
+
+  @@unique([organizationId, orderNumber])
+  /// Idempotency guard for imported marketplace orders (externalId is NULL for manual orders)
+  @@unique([organizationId, source, externalId])
+  @@index([organizationId, status])
+  @@index([organizationId, paymentStatus])
+  @@index([organizationId, placedAt])
+  @@index([organizationId, createdAt])
+  @@index([organizationId, customerId])
+  @@index([organizationId, externalId])
+}
+
+model OrderItem {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @db.Uuid
+  orderId        String   @db.Uuid
+  productId      String?  @db.Uuid
+  variantId      String?  @db.Uuid
+  name           String
+  sku            String?
+  unitPrice      BigInt
+  quantity       Int
+  total          BigInt
+  externalId     String?
+  metadata       Json     @default("{}")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  order        Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product      Product?        @relation(fields: [productId], references: [id], onDelete: SetNull)
+  variant      ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@index([organizationId, productId])
+}
+
+model OrderStatusHistory {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  orderId        String       @db.Uuid
+  fromStatus     OrderStatus?
+  toStatus       OrderStatus
+  note           String?
+  changedById    String?      @db.Uuid
+  createdAt      DateTime     @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  order        Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId, createdAt])
+  @@index([organizationId])
+}
+
+model Payment {
+  id             String        @id @default(uuid()) @db.Uuid
+  organizationId String        @db.Uuid
+  orderId        String        @db.Uuid
+  amount         BigInt
+  method         PaymentMethod @default(ONLINE)
+  status         PaymentStatus @default(UNPAID)
+  reference      String?
+  paidAt         DateTime?
+  createdById    String?       @db.Uuid
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  order        Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, orderId])
+  @@index([organizationId, status])
+  @@index([organizationId, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Integrations & synchronization
+// ---------------------------------------------------------------------------
+
+model Integration {
+  id               String                @id @default(uuid()) @db.Uuid
+  organizationId   String                @db.Uuid
+  provider         IntegrationProvider
+  name             String
+  authMode         IntegrationAuthMode   @default(OAUTH)
+  status           IntegrationStatus     @default(PENDING_AUTH)
+  externalAccountId String?
+  externalShopId   String?
+  externalShopName String?
+  scopes           String[]              @default([])
+  settings         Json                  @default("{}")
+  lastSyncAt       DateTime?
+  lastProductsSyncAt DateTime?
+  lastOrdersSyncAt DateTime?
+  lastError        String?
+  lastErrorAt      DateTime?
+  connectedById    String?               @db.Uuid
+  connectedAt      DateTime?
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
+  deletedAt        DateTime?
+
+  organization Organization             @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  credential   IntegrationCredential?
+  syncJobs     SyncJob[]
+  syncLogs     SyncLog[]
+  oauthStates  OAuthState[]
+
+  @@unique([organizationId, provider])
+  @@index([organizationId, deletedAt])
+  @@index([status])
+}
+
+/// Encrypted credential material. `ciphertext` is an AES-256-GCM encrypted JSON blob
+/// ({ accessToken, refreshToken?, tokenType, scopes }) — never returned by any API.
+model IntegrationCredential {
+  id             String    @id @default(uuid()) @db.Uuid
+  integrationId  String    @unique @db.Uuid
+  organizationId String    @db.Uuid
+  ciphertext     String
+  iv             String
+  authTag        String
+  keyVersion     Int       @default(1)
+  expiresAt      DateTime?
+  lastRefreshedAt DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  integration  Integration  @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+}
+
+model OAuthState {
+  id             String              @id @default(uuid()) @db.Uuid
+  organizationId String              @db.Uuid
+  userId         String              @db.Uuid
+  integrationId  String              @db.Uuid
+  provider       IntegrationProvider
+  stateHash      String              @unique
+  redirectUri    String
+  /// Reserved: Basalam does not document PKCE, so this stays null unless a provider supports it.
+  codeVerifierEncrypted String?
+  expiresAt      DateTime
+  consumedAt     DateTime?
+  createdAt      DateTime            @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  integration  Integration  @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+
+  @@index([integrationId])
+  @@index([expiresAt])
+}
+
+model SyncJob {
+  id             String        @id @default(uuid()) @db.Uuid
+  organizationId String        @db.Uuid
+  integrationId  String        @db.Uuid
+  type           SyncJobType
+  status         SyncJobStatus @default(QUEUED)
+  trigger        SyncTrigger   @default(MANUAL)
+  progress       Int           @default(0)
+  total          Int?
+  processed      Int           @default(0)
+  createdCount   Int           @default(0)
+  updatedCount   Int           @default(0)
+  skippedCount   Int           @default(0)
+  failedCount    Int           @default(0)
+  cursor         String?
+  errorMessage   String?
+  attempts       Int           @default(0)
+  bullJobId      String?
+  idempotencyKey String?
+  queuedAt       DateTime      @default(now())
+  startedAt      DateTime?
+  finishedAt     DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  integration  Integration  @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+  logs         SyncLog[]
+
+  @@unique([organizationId, idempotencyKey])
+  @@index([organizationId, createdAt])
+  @@index([integrationId, createdAt])
+  @@index([organizationId, status])
+}
+
+model SyncLog {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  syncJobId      String?      @db.Uuid
+  integrationId  String?      @db.Uuid
+  level          SyncLogLevel @default(INFO)
+  message        String
+  context        Json         @default("{}")
+  entityType     String?
+  entityId       String?
+  createdAt      DateTime     @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  syncJob      SyncJob?     @relation(fields: [syncJobId], references: [id], onDelete: Cascade)
+  integration  Integration? @relation(fields: [integrationId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, createdAt])
+  @@index([syncJobId, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Observability & notifications
+// ---------------------------------------------------------------------------
+
+model AuditLog {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String?  @db.Uuid
+  actorUserId    String?  @db.Uuid
+  actorEmail     String?
+  action         String
+  entityType     String?
+  entityId       String?
+  ip             String?
+  userAgent      String?
+  metadata       Json     @default("{}")
+  createdAt      DateTime @default(now())
+
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  actor        User?         @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, createdAt])
+  @@index([actorUserId, createdAt])
+  @@index([action])
+}
+
+model Notification {
+  id             String           @id @default(uuid()) @db.Uuid
+  organizationId String           @db.Uuid
+  /// NULL = organization-wide notification visible to all members
+  userId         String?          @db.Uuid
+  type           NotificationType
+  title          String
+  body           String
+  link           String?
+  metadata       Json             @default("{}")
+  readAt         DateTime?
+  createdAt      DateTime         @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User?        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, userId, readAt])
+  @@index([organizationId, createdAt])
+}

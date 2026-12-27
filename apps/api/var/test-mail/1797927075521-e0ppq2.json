@@ -1,0 +1,11 @@
+{
+  "from": "Rasana <no-reply@rasana.local>",
+  "to": "user.1797927075372.12@example.test",
+  "subject": "بازیابی رمز عبور رسانا",
+  "text": "سلام Test User،\nبرای تعیین رمز عبور جدید این لینک را باز کنید:\nhttp://localhost:3000/reset-password?token=Ms72fk9qPf9kSo99jKvU62_KdEDbOiBg1JrHKD9psBE\n\nاین لینک 30 دقیقه اعتبار دارد. اگر این درخواست از سوی شما نبوده، این ایمیل را نادیده بگیرید.",
+  "meta": {
+    "link": "http://localhost:3000/reset-password?token=Ms72fk9qPf9kSo99jKvU62_KdEDbOiBg1JrHKD9psBE",
+    "token": "Ms72fk9qPf9kSo99jKvU62_KdEDbOiBg1JrHKD9psBE"
+  },
+  "sentAt": "2026-12-22T08:11:15.521Z"
+}

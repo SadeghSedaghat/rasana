@@ -1,0 +1,11 @@
+{
+  "from": "Rasana <no-reply@rasana.local>",
+  "to": "bob.1797927371122.33@example.test",
+  "subject": "تأیید ایمیل حساب رسانا",
+  "text": "سلام Test User،\nبرای تأیید ایمیل خود این لینک را باز کنید:\nhttp://localhost:3000/verify-email?token=x1KQjZa0nu_dbp0-d80pc_GFvPG87-gDhVNePmmXHjY\n\nاین لینک 30 دقیقه اعتبار دارد.",
+  "meta": {
+    "link": "http://localhost:3000/verify-email?token=x1KQjZa0nu_dbp0-d80pc_GFvPG87-gDhVNePmmXHjY",
+    "token": "x1KQjZa0nu_dbp0-d80pc_GFvPG87-gDhVNePmmXHjY"
+  },
+  "sentAt": "2026-12-22T08:16:11.194Z"
+}

@@ -1,0 +1,11 @@
+{
+  "from": "Rasana <no-reply@rasana.local>",
+  "to": "invitee.1797931969444@example.test",
+  "subject": "دعوتنامه عضویت در E2E Org 1797931969444 — رسانا",
+  "text": "شما به سازمان E2E Org 1797931969444 با نقش OPERATOR دعوت شدهاید.\nبرای پذیرش دعوت این لینک را باز کنید:\nhttp://localhost:3000/accept-invitation?token=k8WC3uFvHFHN2rCpws4duwUgl1mnU3yek-H-YLHevzY\n\nاین دعوتنامه 7 روز اعتبار دارد.",
+  "meta": {
+    "link": "http://localhost:3000/accept-invitation?token=k8WC3uFvHFHN2rCpws4duwUgl1mnU3yek-H-YLHevzY",
+    "token": "k8WC3uFvHFHN2rCpws4duwUgl1mnU3yek-H-YLHevzY"
+  },
+  "sentAt": "2026-12-22T09:33:16.274Z"
+}

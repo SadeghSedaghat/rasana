@@ -1,0 +1,34 @@
+{
+  "name": "rasana",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Rasana — full-stack e-commerce management & integration platform",
+  "packageManager": "pnpm@12.21.0",
+  "engines": {
+    "node": ">=20.9.0"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter @rasana/api --filter @rasana/web --filter @rasana/worker dev",
+    "dev:api": "pnpm --filter @rasana/api dev",
+    "dev:web": "pnpm --filter @rasana/web dev",
+    "dev:worker": "pnpm --filter @rasana/worker dev",
+    "build": "pnpm --filter @rasana/shared build && pnpm --filter @rasana/api build && pnpm --filter @rasana/web build && pnpm --filter @rasana/worker build",
+    "build:shared": "pnpm --filter @rasana/shared build",
+    "db:generate": "pnpm --filter @rasana/shared db:generate",
+    "db:migrate": "pnpm --filter @rasana/shared db:migrate",
+    "db:deploy": "pnpm --filter @rasana/shared db:deploy",
+    "db:seed": "pnpm --filter @rasana/shared db:seed",
+    "db:reset": "pnpm --filter @rasana/shared db:reset",
+    "test": "pnpm --filter @rasana/api test && pnpm --filter @rasana/worker test",
+    "test:e2e:api": "pnpm --filter @rasana/api test:e2e",
+    "test:e2e:web": "pnpm --filter @rasana/web test:e2e",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "pnpm -r lint",
+    "infra:local": "node scripts/local-infra.mjs",
+    "test:unit": "pnpm --filter @rasana/api test && pnpm --filter @rasana/worker test",
+    "test:all": "pnpm test && pnpm test:e2e:api"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  }
+}

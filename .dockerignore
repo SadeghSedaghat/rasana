@@ -1,0 +1,15 @@
+node_modules
+**/node_modules
+**/.next
+**/dist
+**/var
+**/coverage
+.local-infra
+.research
+.git
+*.log
+**/.env
+.env
+redis.zip
+tests/e2e/test-results
+tests/e2e/playwright-report
